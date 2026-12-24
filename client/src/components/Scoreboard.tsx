@@ -307,17 +307,19 @@ export function Scoreboard({
       {/* Win Probability Momentum Bar */}
       {match.status !== 'upcoming' && (
         <div className="prob-bar-wrap" aria-label="Live Win Probability">
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem', fontWeight: 600 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10, fontSize: '0.74rem', fontWeight: 600 }}>
             <span style={{ color: 'var(--emerald-bright)' }}>
-              {sc.battingTeam}: {winBat}%
+              {sc.battingTeam}: <strong className="tabular">{winBat}%</strong>
             </span>
-            <span style={{ color: 'var(--text-muted)', fontSize: '0.7rem' }}>Live Win Odds</span>
-            <span style={{ color: 'var(--amber-text)' }}>
-              {sc.bowlingTeam}: {winBowl}%
+            <span style={{ color: 'var(--amber-text)', textAlign: 'right' }}>
+              {sc.bowlingTeam}: <strong className="tabular">{winBowl}%</strong>
             </span>
           </div>
           <div className="prob-bar-track">
             <div className="prob-bar-fill" style={{ width: `${winBat}%` }} />
+          </div>
+          <div style={{ textAlign: 'center', fontSize: '0.67rem', color: 'var(--text-muted)', marginTop: 4 }}>
+            Live Win Probability
           </div>
         </div>
       )}
@@ -359,9 +361,9 @@ export function Scoreboard({
               </span>
             </div>
           )}
-          <div className="mini-row" style={{ color: 'var(--text-muted)', fontSize: '0.76rem' }}>
+          <div className="mini-row" style={{ color: 'var(--text-muted)', fontSize: '0.76rem', gap: 10 }}>
             <span>{sc.lastWicket ? `Last Wkt: ${sc.lastWicket}` : `Innings ${sc.currentInnings}`}</span>
-            <span>Extras: {activeInn.extras.total}</span>
+            <span style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>Extras: {activeInn.extras.total}</span>
           </div>
         </div>
       </div>

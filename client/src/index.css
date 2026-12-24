@@ -124,8 +124,7 @@ select {
 
 /* Header */
 .topbar {
-  position: sticky;
-  top: 8px;
+  position: static;
   z-index: 30;
   display: flex;
   flex-wrap: wrap;
@@ -140,6 +139,13 @@ select {
   border-radius: var(--radius);
   margin-bottom: 14px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+}
+
+@media (min-width: 960px) {
+  .topbar {
+    position: sticky;
+    top: 8px;
+  }
 }
 
 .brand-row {
@@ -293,17 +299,25 @@ select {
 /* Match selector + status filter bar */
 .match-toolbar {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: stretch;
   gap: 8px;
   margin-bottom: 12px;
+}
+
+@media (min-width: 820px) {
+  .match-toolbar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
 }
 
 .filter-pills {
   display: flex;
   align-items: center;
   gap: 5px;
+  flex-shrink: 0;
 }
 
 .match-bar {
@@ -313,6 +327,7 @@ select {
   overflow-x: auto;
   padding-bottom: 4px;
   flex: 1;
+  min-width: 0;
   scrollbar-width: thin;
 }
 
