@@ -51,6 +51,7 @@ function resolveSqlitePath(rawPath: string | undefined): string {
 function cleanDatabaseUrl(raw: string | undefined): string | undefined {
   if (!raw) return undefined;
   let cleaned = raw.trim();
+  cleaned = cleaned.replace(/^DATABASE_URL\s*=\s*/i, '').trim();
   cleaned = cleaned.replace(/^psql\s+/i, '').trim();
   cleaned = cleaned.replace(/^['"]|['"]$/g, '').trim();
   return cleaned || undefined;
@@ -77,7 +78,7 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     instanceId: process.env.INSTANCE_ID ?? `inst-${crypto.randomUUID().slice(0, 8)}`,
     jwtSecret,
     usingDefaultJwtSecret: !rawJwtSecret || rawJwtSecret === 'change-me-to-a-long-random-secret-in-production' || rawJwtSecret === DEFAULT_DEV_JWT_SECRET,
-    databaseUrl: cleanDatabaseUrl(process.env.DATABASE_URL),
+    databaseUrl: cleanDatabaseUrl(process.env.DATABASE_URL ?? process.env.database_url),
     sqlitePath: resolveSqlitePath(process.env.SQLITE_PATH),
     redisUrl: process.env.REDIS_URL?.trim() || undefined,
     simulatorEnabled: process.env.SIMULATOR_ENABLED !== 'false',
