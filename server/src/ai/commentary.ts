@@ -4,6 +4,9 @@ import { BallRecord, CommentarySource } from '../types.js';
 import { LlmClient } from './llmClient.js';
 
 export class BallCommentaryService {
+  private lastLlmAt = 0;
+  private backoffUntil = 0;
+
   constructor(
     private llm: LlmClient,
     private db: StorageAdapter,
@@ -13,11 +16,23 @@ export class BallCommentaryService {
   /**
    * Fires asynchronously after a ball is already persisted & broadcast over WS,
    * guaranteeing zero latency impact on the live feed (M6a).
+   * Paces external LLM calls (>=8s cooldown, prioritizing wickets/boundaries)
+   * so free-tier API quotas stay available for Ask the Match & Chat Moderation.
    */
   scheduleCommentaryEnrichment(ball: BallRecord): void {
     if (this.llm.getActiveProvider() === 'fallback') {
       return;
     }
+    const now = Date.now();
+    if (now < this.backoffUntil) return;
+
+    const isKeyMoment = ball.isWicket || ball.batterRuns >= 4 || ball.extraType !== null || ball.ballInOver === 6;
+    const minIntervalMs = isKeyMoment ? 6500 : 14000;
+    if (now - this.lastLlmAt < minIntervalMs) {
+      return;
+    }
+
+    this.lastLlmAt = now;
     void this.enrichBall(ball).catch(() => {
       // Non-fatal: instant grounded commentary stays intact
     });
@@ -47,7 +62,11 @@ export class BallCommentaryService {
       timeoutMs: 3500,
     });
 
-    if (!result) return;
+    if (!result) {
+      // Pause background commentary enrichment briefly if external provider rate-limited/failed
+      this.backoffUntil = Date.now() + 60_000;
+      return;
+    }
     const cleaned = result.text.replace(/\s+/g, ' ').replace(/^["']|["']$/g, '').trim();
     if (!cleaned || cleaned.length > 200) return;
 
