@@ -22,13 +22,24 @@ import {
   UserRole,
 } from '../types.js';
 
+export function normalizePostgresConnectionString(databaseUrl: string): string {
+  try {
+    const parsed = new URL(databaseUrl);
+    // pg < 8.14 does not support channel_binding=require in query params (e.g. Neon default URLs)
+    parsed.searchParams.delete('channel_binding');
+    return parsed.toString();
+  } catch {
+    return databaseUrl.replace(/([?&])channel_binding=[^&]*&?/g, '$1').replace(/[?&]$/, '');
+  }
+}
+
 export class PostgresStorageAdapter implements StorageAdapter {
   public readonly kind = 'postgres' as const;
   private pool: Pool;
 
   constructor(databaseUrl: string) {
     this.pool = new Pool({
-      connectionString: databaseUrl,
+      connectionString: normalizePostgresConnectionString(databaseUrl),
       max: 20,
     });
   }
