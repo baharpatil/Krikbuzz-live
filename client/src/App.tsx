@@ -69,6 +69,17 @@ export function App() {
   const [myPredictions, setMyPredictions] = useState<PredictionRecord[]>([]);
   const [inningsSummaries, setInningsSummaries] = useState<InningsSummaryRecord[]>([]);
   const [reactions, setReactions] = useState<FloatingReaction[]>([]);
+  const [wicketToast, setWicketToast] = useState<{ title: string; body: string } | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showAlertToast = useCallback((title: string, body: string) => {
+    setWicketToast({ title, body });
+    if (toastTimerRef.current !== null) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => {
+      setWicketToast(null);
+      toastTimerRef.current = null;
+    }, 4500);
+  }, []);
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -284,11 +295,13 @@ export function App() {
 
         setLastSyncedAt(new Date().toISOString());
 
-        if (evt.ball.isWicket && !evt.replayed && pushEnabledRef.current) {
-          triggerLocalWicketNotification(
-            `WICKET! ${evt.ball.batter} OUT`,
-            `${evt.ball.bowler} strikes · ${evt.scorecard.runs}/${evt.scorecard.wickets} (${evt.scorecard.overs})`,
-          );
+        if (evt.ball.isWicket && !evt.replayed) {
+          const title = `WICKET! ${evt.ball.batter} OUT`;
+          const body = `${evt.ball.bowler} strikes · ${evt.scorecard.runs}/${evt.scorecard.wickets} (${evt.scorecard.overs})`;
+          if (pushEnabledRef.current) {
+            triggerLocalWicketNotification(title, body);
+            showAlertToast(title, body);
+          }
         }
       } else if (evt.type === 'commentary_update') {
         setBalls((prev) =>
@@ -334,7 +347,7 @@ export function App() {
     return () => {
       client.disconnect();
     };
-  }, [activeMatchId, matchLoaded, spawnFloatingReaction]);
+  }, [activeMatchId, matchLoaded, spawnFloatingReaction, showAlertToast]);
 
   // Keep offline snapshot fresh whenever match state updates
   useEffect(() => {
@@ -353,6 +366,16 @@ export function App() {
     if (res.permission === 'granted') {
       setPushEnabled(true);
       triggerLocalWicketNotification('Krikbuzz Live Alerts Active', 'You will be notified immediately whenever a wicket falls!');
+      showAlertToast('Wicket Alerts Active', 'Browser + in-app wicket notifications enabled!');
+    } else {
+      // Incognito windows or denied permissions still get in-app live wicket banners!
+      setPushEnabled(true);
+      showAlertToast(
+        'In-App Wicket Alerts Active',
+        res.permission === 'denied'
+          ? 'Browser push is blocked (common in Incognito) — live in-app wicket banners are enabled instead!'
+          : 'Live in-app wicket alerts are enabled for this session!',
+      );
     }
   };
 
@@ -665,6 +688,13 @@ export function App() {
           onTriggerNativeInstall={handleTriggerNativeInstall}
           onClose={() => setShowInstallModal(false)}
         />
+      )}
+
+      {wicketToast && (
+        <div className="wicket-toast" role="status" aria-live="assertive">
+          <div style={{ fontWeight: 800, fontSize: '0.9rem', marginBottom: 2 }}>{wicketToast.title}</div>
+          <div style={{ fontSize: '0.8rem', opacity: 0.92 }}>{wicketToast.body}</div>
+        </div>
       )}
     </div>
   );

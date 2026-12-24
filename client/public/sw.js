@@ -1,9 +1,10 @@
-const STATIC_CACHE = 'krikbuzz-static-v2';
+const STATIC_CACHE = 'krikbuzz-static-v3';
 const DATA_CACHE = 'krikbuzz-data-v2';
 const APP_SHELL = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
+  '/logo-mark.png',
   '/icon.svg',
   '/icon-192.png',
   '/icon-512.png',

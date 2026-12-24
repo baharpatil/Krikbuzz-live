@@ -1,12 +1,30 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#10b981"/>
-      <stop offset="100%" stop-color="#047857"/>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#131c2e"/>
+      <stop offset="100%" stop-color="#070c16"/>
     </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fde68a"/>
+      <stop offset="55%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#b45309"/>
+    </linearGradient>
+    <radialGradient id="ball" cx="38%" cy="32%" r="65%">
+      <stop offset="0%" stop-color="#f87171"/>
+      <stop offset="50%" stop-color="#dc2626"/>
+      <stop offset="100%" stop-color="#7f1d1d"/>
+    </radialGradient>
   </defs>
-  <rect width="128" height="128" rx="28" fill="#07130e"/>
-  <circle cx="64" cy="64" r="42" fill="url(#g)"/>
-  <path d="M40 32c14 18 14 46 0 64M88 32c-14 18-14 46 0 64" fill="none" stroke="#ecfdf5" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="6 7"/>
-  <circle cx="98" cy="28" r="10" fill="#f59e0b"/>
+  <rect width="128" height="128" rx="28" fill="url(#bg)"/>
+  <g fill="url(#gold)">
+    <rect x="40" y="28" width="8" height="72" rx="4"/>
+    <rect x="60" y="28" width="8" height="72" rx="4"/>
+    <rect x="80" y="28" width="8" height="72" rx="4"/>
+    <rect x="42" y="22" width="18" height="5" rx="2.5"/>
+    <rect x="68" y="22" width="18" height="5" rx="2.5"/>
+  </g>
+  <circle cx="62" cy="62" r="24" fill="url(#ball)" stroke="#fca5a5" stroke-width="1.5"/>
+  <path d="M46 46 Q62 62 46 78 M78 46 Q62 62 78 78" fill="none" stroke="#fef3c7" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="4 4"/>
+  <path d="M26 84 C42 102, 82 96, 102 68 L84 68 L96 52 C88 42, 74 40, 62 42" fill="none" stroke="#38bdf8" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M30 88 L64 78 L60 88 L98 62 L66 72 L70 62 Z" fill="url(#gold)"/>
 </svg>

@@ -66,10 +66,19 @@ export function Header({
   return (
     <header className="topbar" role="banner">
       <div className="brand-row">
-        <div className="brand-badge" aria-hidden="true">KB</div>
+        <img
+          src="/logo-mark.png"
+          alt="Krikbuzz Live emblem"
+          className="brand-logo"
+          width={42}
+          height={42}
+        />
         <div>
-          <h1 className="brand-title">Krikbuzz Live</h1>
-          <div className="brand-sub">Real-Time Match Centre · AI Grounded</div>
+          <h1 className="brand-title" style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+            <span>Krikbuzz</span>
+            <span className="brand-live-tag">LIVE</span>
+          </h1>
+          <div className="brand-sub">Real-Time Cricket Match Centre · AI Grounded</div>
         </div>
       </div>
 

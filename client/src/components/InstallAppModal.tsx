@@ -35,10 +35,19 @@ export function InstallAppModal({
           </button>
         </div>
 
-        <p style={{ margin: '0 0 12px', fontSize: '0.86rem', color: 'var(--text-muted)', lineHeight: 1.45 }}>
-          Krikbuzz Live is both a live website and an installable Progressive Web App (PWA) — no app store needed!
-          Once installed, it launches full-screen from your home screen and keeps your scorecard cached offline.
-        </p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
+          <img
+            src="/logo-mark.png"
+            alt="Krikbuzz Live App Icon"
+            width={54}
+            height={54}
+            style={{ borderRadius: 14, border: '1px solid var(--border-strong)', flexShrink: 0 }}
+          />
+          <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--text-muted)', lineHeight: 1.45 }}>
+            Krikbuzz Live is both a live website and an installable Progressive Web App (PWA) — no app store needed!
+            Once installed, it launches full-screen from your home screen and keeps your scorecard cached offline.
+          </p>
+        </div>
 
         {isStandalone ? (
           <div className="alert alert-info" style={{ marginBottom: 12 }}>
