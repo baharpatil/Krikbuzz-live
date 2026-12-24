@@ -4,7 +4,6 @@ import path from 'node:path';
 import type { DatabaseSync as DatabaseSyncType } from 'node:sqlite';
 
 const require = createRequire(import.meta.url);
-const { DatabaseSync } = require('node:sqlite') as typeof import('node:sqlite');
 import {
   CreatePredictionInput,
   CreateUserInput,
@@ -44,6 +43,7 @@ export class SqliteStorageAdapter implements StorageAdapter {
   }
 
   async init(): Promise<void> {
+    const { DatabaseSync } = require('node:sqlite') as typeof import('node:sqlite');
     if (this.dbPath !== ':memory:') {
       fs.mkdirSync(path.dirname(this.dbPath), { recursive: true });
     }
