@@ -23,6 +23,7 @@ export function createMatchesRouter(deps: {
   rateLimiter: ChatRateLimiter;
   moderation: ChatModerationService;
   askService: AskMatchService;
+  cricApiKey?: string;
   requireAuth: ReturnType<typeof import('../auth/middleware.js').createAuthMiddleware>['requireAuth'];
   optionalAuth: ReturnType<typeof import('../auth/middleware.js').createAuthMiddleware>['optionalAuth'];
   requireRole: ReturnType<typeof import('../auth/middleware.js').createAuthMiddleware>['requireRole'];
@@ -35,6 +36,7 @@ export function createMatchesRouter(deps: {
     rateLimiter,
     moderation,
     askService,
+    cricApiKey,
     requireAuth,
     optionalAuth,
     requireRole,
@@ -48,6 +50,29 @@ export function createMatchesRouter(deps: {
       res.json({ matches });
     } catch (err) {
       next(err);
+    }
+  });
+
+  // Optional real-world live matches feed via CricketData.org (CricAPI) when CRICAPI_KEY is configured
+  router.get('/real-live', async (_req, res) => {
+    if (!cricApiKey) {
+      res.json({ configured: false, matches: [] });
+      return;
+    }
+    try {
+      const apiRes = await fetch(
+        `https://api.cricapi.com/v1/currentMatches?apikey=${encodeURIComponent(cricApiKey)}&offset=0`,
+        { signal: AbortSignal.timeout(4500) },
+      );
+      if (!apiRes.ok) {
+        res.status(502).json({ configured: true, error: `CricAPI returned HTTP ${apiRes.status}`, matches: [] });
+        return;
+      }
+      const json = (await apiRes.json()) as { status?: string; data?: Array<Record<string, unknown>> };
+      const list = Array.isArray(json.data) ? json.data.slice(0, 12) : [];
+      res.json({ configured: true, matches: list });
+    } catch {
+      res.status(502).json({ configured: true, error: 'Failed to reach CricAPI', matches: [] });
     }
   });
 
@@ -268,7 +293,16 @@ export function createMatchesRouter(deps: {
         return;
       }
 
-      rateLimiter.recordAccepted(req.user!.id);
+      if (rateLimiter.isDuplicateSpam(req.user!.id, text)) {
+        res.status(422).json({
+          error: 'Message blocked by AI moderation',
+          category: 'spam',
+          reason: 'Please do not repeat the exact same message as spam.',
+        });
+        return;
+      }
+
+      rateLimiter.recordAccepted(req.user!.id, text);
 
       const message = await db.createChatMessage({
         id: crypto.randomUUID(),

@@ -208,20 +208,22 @@ describe('Krikbuzz Live Full Contract & Integration Suite', () => {
     ]);
   });
 
-  it('enforces M5 fan chat rate limit (5/10s -> 429) and AI moderation (abuse -> 422)', async () => {
-    // Abusive message -> 422
-    const abuseRes = await request(ctx.app)
-      .post('/api/matches/demo/chat')
-      .set('Authorization', `Bearer ${fanToken}`)
-      .send({ text: 'You are an idiot shut up moron' });
-    expect(abuseRes.status).toBe(422);
+  it('enforces M5 fan chat rate limit (5/10s -> 429) and AI moderation (abuse/adult/spam -> 422)', async () => {
+    // Abusive message, shortened profanity, adult content & spam links -> 422
+    for (const bad of ['You are an idiot shut up moron', 'fk u', 'check out porn nudes', 'https://spam-bet.xyz']) {
+      const abuseRes = await request(ctx.app)
+        .post('/api/matches/demo/chat')
+        .set('Authorization', `Bearer ${fanToken}`)
+        .send({ text: bad });
+      expect(abuseRes.status).toBe(422);
+    }
 
-    // 5 valid messages succeed (including cricket banter!)
+    // 5 valid messages succeed (including cricket banter & emojis!)
     for (let i = 1; i <= 5; i++) {
       const okRes = await request(ctx.app)
         .post('/api/matches/demo/chat')
         .set('Authorization', `Bearer ${fanToken}`)
-        .send({ text: `Message ${i}: What a killer yorker!` });
+        .send({ text: `Message ${i}: What a killer yorker! 🔥🏏` });
       expect(okRes.status).toBe(201);
     }
 

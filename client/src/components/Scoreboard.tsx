@@ -225,6 +225,9 @@ export function Scoreboard({
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
             <span className="pill" style={{ fontSize: '0.72rem' }}>{match.format}</span>
+            <span className="pill" style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+              {match.id === 'demo' ? 'Always-Live Simulator' : 'Match Simulator'}
+            </span>
             {sc.isFreeHit && (
               <span className="pill pill-warn" style={{ fontSize: '0.72rem' }}>
                 <Flame size={12} aria-hidden="true" /> FREE HIT

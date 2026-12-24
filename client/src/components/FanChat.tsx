@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
-import { MessageSquare, Send, ShieldAlert } from 'lucide-react';
+import { MessageSquare, Send, ShieldAlert, Smile } from 'lucide-react';
 import { ApiError } from '../lib/api';
 import { ChatMessageRecord, PublicUser } from '../types';
 
@@ -10,15 +10,24 @@ interface FanChatProps {
   onOpenAuth: () => void;
 }
 
+const CHAT_EMOJIS = ['🔥', '🏏', '👏', '🎉', '💯', '❤️', '😂', '😱', '💪', '🏆', '⚡', '🥳', '😎', '🙏', '👀', '🙌'];
+
 export function FanChat({ messages, user, onSendMessage, onOpenAuth }: FanChatProps) {
   const [text, setText] = useState('');
+  const [showEmojis, setShowEmojis] = useState(true);
   const [sending, setSending] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [messages.length]);
+
+  const insertEmoji = (emoji: string) => {
+    setText((prev) => `${prev}${emoji}`);
+    inputRef.current?.focus();
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -57,13 +66,13 @@ export function FanChat({ messages, user, onSendMessage, onOpenAuth }: FanChatPr
           <MessageSquare size={17} color="var(--emerald-bright)" aria-hidden="true" />
           Fan Chat
         </h2>
-        <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>AI Moderated · 5 msgs/10s</span>
+        <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>AI Moderated · No Spam/Abuse · 5 msgs/10s</span>
       </div>
 
-      <div className="feed-list" style={{ maxHeight: 320, marginBottom: 10 }}>
+      <div className="feed-list" style={{ maxHeight: 310, marginBottom: 10 }}>
         {messages.length === 0 ? (
           <p style={{ color: 'var(--text-muted)', fontSize: '0.86rem', margin: '10px 0' }}>
-            Stadium stand is quiet — drop the first cheer!
+            Stadium stand is quiet — drop the first cheer! 🏏🔥
           </p>
         ) : (
           messages.map((m) => (
@@ -99,14 +108,54 @@ export function FanChat({ messages, user, onSendMessage, onOpenAuth }: FanChatPr
         </div>
       )}
 
-      <form onSubmit={(e) => void handleSubmit(e)} style={{ display: 'flex', gap: 8 }}>
+      {showEmojis && (
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 5,
+            marginBottom: 8,
+            padding: '6px 8px',
+            borderRadius: 10,
+            background: 'var(--surface-elevated)',
+            border: '1px solid var(--border)',
+          }}
+          aria-label="Emoji picker"
+        >
+          {CHAT_EMOJIS.map((em) => (
+            <button
+              key={em}
+              type="button"
+              className="cheer-btn"
+              style={{ padding: '3px 7px', fontSize: '0.95rem' }}
+              onClick={() => insertEmoji(em)}
+              aria-label={`Insert ${em} emoji`}
+            >
+              {em}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <form onSubmit={(e) => void handleSubmit(e)} style={{ display: 'flex', gap: 6 }}>
+        <button
+          type="button"
+          className={`btn ${showEmojis ? 'btn-primary' : ''}`}
+          onClick={() => setShowEmojis((v) => !v)}
+          aria-label="Toggle emoji picker"
+          title="Toggle Emojis"
+          style={{ padding: '8px 10px' }}
+        >
+          <Smile size={16} />
+        </button>
         <input
+          ref={inputRef}
           className="input"
           type="text"
           maxLength={500}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={user ? 'Cheer your team… (cricket banter welcome)' : 'Sign in to join fan chat'}
+          placeholder={user ? 'Cheer your team with text & emojis…' : 'Sign in to join fan chat'}
           aria-label="Fan chat message"
         />
         <button type="submit" className="btn btn-primary" disabled={sending || (Boolean(user) && !text.trim())} aria-label="Send message">

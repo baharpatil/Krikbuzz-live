@@ -172,8 +172,22 @@ function passesNumericGrounding(answer: string, truth: GroundTruthSnapshot): boo
   return true;
 }
 
+function normalizeQuestionText(question: string): string {
+  // Expand key cricket emojis into keywords while stripping general pictographs for clean matching
+  return question
+    .replace(/🏆|🥇|👑/g, ' top scorer ')
+    .replace(/🎯/g, ' most wickets ')
+    .replace(/🔥|💥|6️⃣|4️⃣/g, ' sixes fours ')
+    .replace(/⚡/g, ' last ball ')
+    .replace(/🏏|📊|📈/g, ' score status ')
+    .replace(/\p{Extended_Pictographic}/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .toLowerCase()
+    .trim();
+}
+
 function answerFromDeterministicTruth(question: string, truth: GroundTruthSnapshot): { answer: string; matched: boolean; refused: boolean } {
-  const q = question.toLowerCase().trim();
+  const q = normalizeQuestionText(question);
 
   if (truth.totalBallsBowledInRound === 0 && /\b(top\s+scorer|most\s+runs|wicket|last\s+ball|sixes|fours|bowler|batter)\b/i.test(q)) {
     return {
@@ -274,7 +288,7 @@ function answerFromDeterministicTruth(question: string, truth: GroundTruthSnapsh
         : '';
     const resultPart = truth.resultText ? ` Result: ${truth.resultText}.` : '';
     return {
-      answer: `${truth.battingTeam} are ${truth.currentScore} in ${truth.currentOvers} overs (CRR ${truth.currentRunRate}) in Innings ${truth.currentInnings}.${chasePart}${resultPart}`,
+      answer: `🏏 ${truth.battingTeam} are ${truth.currentScore} in ${truth.currentOvers} overs (CRR ${truth.currentRunRate}) in Innings ${truth.currentInnings}.${chasePart}${resultPart}`,
       matched: true,
       refused: false,
     };

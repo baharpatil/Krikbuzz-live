@@ -83,5 +83,32 @@ describe('AI Grounding & Moderation (M5, M6)', () => {
 
     const abuse2 = await mod.moderate('f*ck this team');
     expect(abuse2.allowed).toBe(false);
+
+    // Slang / shortened profanity (e.g. fk u), adult content, and spam links/floods blocked
+    expect((await mod.moderate('fk u')).allowed).toBe(false);
+    expect((await mod.moderate('f k u')).allowed).toBe(false);
+    expect((await mod.moderate('check out porn and onlyfans nudes')).allowed).toBe(false);
+    expect((await mod.moderate('visit https://spam-betting.xyz for fixed match')).allowed).toBe(false);
+    expect((await mod.moderate('whatsapp me 9876543210')).allowed).toBe(false);
+    expect((await mod.moderate('aaaaaaaaaaaa')).allowed).toBe(false);
+    expect((await mod.moderate('spam spam spam spam')).allowed).toBe(false);
+
+    // Emojis & cricket terms containing substrings (Hardik, six, maiden) must remain allowed
+    expect((await mod.moderate('🔥🔥🏏 What a six!')).allowed).toBe(true);
+    expect((await mod.moderate('Hardik hits six after a maiden over!')).allowed).toBe(true);
+  });
+
+  it('supports emoji-enhanced questions in Ask the Match without losing grounding', async () => {
+    const { match, balls } = createPlayedMatch();
+    const llm = new LlmClient(loadConfig({ aiProvider: 'fallback' }));
+    const ask = new AskMatchService(llm);
+
+    const emojiTop = await ask.ask('🏆 Who is the top scorer? 🔥', match, balls);
+    expect(emojiTop.refused).toBe(false);
+    expect(emojiTop.answer).toContain('Rohit Sharma');
+
+    const emojiOnly = await ask.ask('🏏', match, balls);
+    expect(emojiOnly.refused).toBe(false);
+    expect(emojiOnly.answer).toContain('Mumbai Mavericks');
   });
 });

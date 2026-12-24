@@ -16,11 +16,14 @@ interface QaItem {
 }
 
 const SAMPLE_QUESTIONS = [
-  'Who is the top scorer?',
-  'Who has taken the most wickets?',
-  'How many sixes and fours?',
+  '🏆 Who is the top scorer?',
+  '🎯 Who has taken the most wickets?',
+  '🔥 How many sixes and fours?',
+  '⚡ What happened on the last ball?',
   'What is the weather forecast?',
 ];
+
+const ASK_EMOJIS = ['🏆', '🏏', '🔥', '🎯', '⚡', '📊', '👏'];
 
 export function AskMatch({ matchId, token }: AskMatchProps) {
   const [question, setQuestion] = useState('');
@@ -30,6 +33,7 @@ export function AskMatch({ matchId, token }: AskMatchProps) {
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [history, setHistory] = useState<QaItem[]>([]);
   const recognitionRef = useRef<any>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
 
   const submitQuestion = async (qText: string) => {
     const trimmed = qText.trim();
@@ -66,10 +70,15 @@ export function AskMatch({ matchId, token }: AskMatchProps) {
     void submitQuestion(question);
   };
 
+  const insertEmoji = (emoji: string) => {
+    setQuestion((prev) => `${prev}${emoji}`);
+    inputRef.current?.focus();
+  };
+
   const toggleVoice = () => {
     const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRec) {
-      setVoiceError('Voice recognition is not supported in this browser (try Chrome or Edge).');
+      setVoiceError('Voice transcription is not supported in this browser (try Chrome or Safari). You can still type or tap prompts above!');
       return;
     }
 
@@ -102,7 +111,18 @@ export function AskMatch({ matchId, token }: AskMatchProps) {
     };
     recognition.onerror = (event: any) => {
       setListening(false);
-      setVoiceError(`Voice input error: ${event.error}`);
+      const code = String(event?.error ?? 'unknown');
+      if (code === 'network' || code === 'service-not-allowed') {
+        setVoiceError(
+          'Live browser speech service is unavailable in this embedded window (requires Chrome/Safari with online speech access). Type your question or use the quick prompts above!',
+        );
+      } else if (code === 'not-allowed') {
+        setVoiceError('Microphone permission was blocked. Allow mic access in browser settings or type your question.');
+      } else if (code === 'no-speech') {
+        setVoiceError('No speech detected — tap the mic again and speak clearly.');
+      } else {
+        setVoiceError(`Voice input paused (${code}). You can type or tap a quick prompt above.`);
+      }
     };
     recognition.onend = () => {
       setListening(false);
@@ -133,10 +153,10 @@ export function AskMatch({ matchId, token }: AskMatchProps) {
       </div>
 
       <p style={{ margin: '0 0 10px', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-        Strictly grounded in stored ball-by-ball facts — never invents stats, and refuses unanswerable questions.
+        Strictly grounded in stored ball-by-ball facts — supports text, voice (Chrome/Safari), and emojis!
       </p>
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
         {SAMPLE_QUESTIONS.map((q) => (
           <button
             key={q}
@@ -151,13 +171,29 @@ export function AskMatch({ matchId, token }: AskMatchProps) {
         ))}
       </div>
 
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginBottom: 8 }} aria-label="Ask AI emoji shortcuts">
+        {ASK_EMOJIS.map((em) => (
+          <button
+            key={em}
+            type="button"
+            className="cheer-btn"
+            style={{ padding: '2px 7px', fontSize: '0.9rem' }}
+            onClick={() => insertEmoji(em)}
+            aria-label={`Insert ${em} into question`}
+          >
+            {em}
+          </button>
+        ))}
+      </div>
+
       <form onSubmit={handleSubmit} style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
         <input
+          ref={inputRef}
           className="input"
           type="text"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
-          placeholder={listening ? 'Listening… speak your cricket question' : 'Ask e.g. "Who is the top scorer?"'}
+          placeholder={listening ? 'Listening… speak your cricket question' : 'Ask e.g. "🏆 Who is the top scorer?"'}
           aria-label="Ask a question about the match"
         />
         <button

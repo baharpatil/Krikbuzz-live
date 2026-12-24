@@ -22,6 +22,7 @@ export interface AppConfig {
   simulatorEnabled: boolean;
   simulatorIntervalMs: number;
   demoMatchOvers: number;
+  cricApiKey: string | undefined;
   aiProvider: 'auto' | 'gemini' | 'groq' | 'openrouter' | 'fallback';
   geminiApiKey: string | undefined;
   geminiModel: string;
@@ -74,6 +75,7 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     simulatorEnabled: process.env.SIMULATOR_ENABLED !== 'false',
     simulatorIntervalMs,
     demoMatchOvers,
+    cricApiKey: process.env.CRICAPI_KEY?.trim() || undefined,
     aiProvider: (process.env.AI_PROVIDER as AppConfig['aiProvider']) ?? 'auto',
     geminiApiKey: process.env.GEMINI_API_KEY?.trim() || undefined,
     geminiModel: process.env.GEMINI_MODEL?.trim() || 'gemini-2.0-flash',

@@ -174,6 +174,7 @@ export async function createKrikbuzzServer(
       rateLimiter,
       moderation,
       askService,
+      cricApiKey: config.cricApiKey,
       requireAuth,
       optionalAuth,
       requireRole,
