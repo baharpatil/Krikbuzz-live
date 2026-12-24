@@ -1,0 +1,68 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres_dev_password
+      POSTGRES_DB: krikbuzz
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  app1:
+    build: .
+    environment:
+      PORT: 3000
+      INSTANCE_ID: krikbuzz-node-1
+      NODE_ENV: production
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-prod}
+      DATABASE_URL: postgresql://postgres:postgres_dev_password@postgres:5432/krikbuzz
+      REDIS_URL: redis://redis:6379
+      SIMULATOR_ENABLED: "true"
+      SIMULATOR_INTERVAL_MS: "2500"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  app2:
+    build: .
+    environment:
+      PORT: 3000
+      INSTANCE_ID: krikbuzz-node-2
+      NODE_ENV: production
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-prod}
+      DATABASE_URL: postgresql://postgres:postgres_dev_password@postgres:5432/krikbuzz
+      REDIS_URL: redis://redis:6379
+      SIMULATOR_ENABLED: "true"
+      SIMULATOR_INTERVAL_MS: "2500"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  nginx:
+    image: nginx:1.27-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - app1
+      - app2
