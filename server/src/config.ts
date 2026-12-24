@@ -48,6 +48,14 @@ function resolveSqlitePath(rawPath: string | undefined): string {
   return path.resolve(REPO_ROOT, trimmed);
 }
 
+function cleanDatabaseUrl(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  let cleaned = raw.trim();
+  cleaned = cleaned.replace(/^psql\s+/i, '').trim();
+  cleaned = cleaned.replace(/^['"]|['"]$/g, '').trim();
+  return cleaned || undefined;
+}
+
 export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
   const intervalRaw = Number(process.env.SIMULATOR_INTERVAL_MS ?? '2500');
   const simulatorIntervalMs = Number.isFinite(intervalRaw)
@@ -69,7 +77,7 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     instanceId: process.env.INSTANCE_ID ?? `inst-${crypto.randomUUID().slice(0, 8)}`,
     jwtSecret,
     usingDefaultJwtSecret: !rawJwtSecret || rawJwtSecret === 'change-me-to-a-long-random-secret-in-production' || rawJwtSecret === DEFAULT_DEV_JWT_SECRET,
-    databaseUrl: process.env.DATABASE_URL?.trim() || undefined,
+    databaseUrl: cleanDatabaseUrl(process.env.DATABASE_URL),
     sqlitePath: resolveSqlitePath(process.env.SQLITE_PATH),
     redisUrl: process.env.REDIS_URL?.trim() || undefined,
     simulatorEnabled: process.env.SIMULATOR_ENABLED !== 'false',
@@ -78,7 +86,7 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     cricApiKey: process.env.CRICAPI_KEY?.trim() || undefined,
     aiProvider: (process.env.AI_PROVIDER as AppConfig['aiProvider']) ?? 'auto',
     geminiApiKey: process.env.GEMINI_API_KEY?.trim() || undefined,
-    geminiModel: process.env.GEMINI_MODEL?.trim() || 'gemini-2.0-flash',
+    geminiModel: process.env.GEMINI_MODEL?.trim() || 'gemini-flash-latest',
     groqApiKey: process.env.GROQ_API_KEY?.trim() || undefined,
     groqModel: process.env.GROQ_MODEL?.trim() || 'llama-3.1-8b-instant',
     openrouterApiKey: process.env.OPENROUTER_API_KEY?.trim() || undefined,

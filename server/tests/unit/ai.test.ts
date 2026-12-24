@@ -111,4 +111,42 @@ describe('AI Grounding & Moderation (M5, M6)', () => {
     expect(emojiOnly.refused).toBe(false);
     expect(emojiOnly.answer).toContain('Mumbai Mavericks');
   });
+
+  it('auto-discovers an active Gemini Flash model when configured model returns 404', async () => {
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = (async (url: string | URL) => {
+      const u = String(url);
+      if (u.includes('/models?key=')) {
+        return new Response(
+          JSON.stringify({
+            models: [
+              { name: 'models/gemini-3.8-flash', supportedGenerationMethods: ['generateContent'] },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (u.includes('gemini-2.0-flash:generateContent')) {
+        return new Response(JSON.stringify({ error: { message: 'Not Found' } }), { status: 404 });
+      }
+      if (u.includes('gemini-3.8-flash:generateContent')) {
+        return new Response(
+          JSON.stringify({ candidates: [{ content: { parts: [{ text: 'READY' }] } }] }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response('unexpected', { status: 500 });
+    }) as typeof fetch;
+
+    try {
+      const client = new LlmClient(
+        loadConfig({ aiProvider: 'gemini', geminiApiKey: 'test-key', geminiModel: 'gemini-2.0-flash' }),
+      );
+      const res = await client.probeConnection();
+      expect(res.ok).toBe(true);
+      expect(res.detail).toContain('gemini-3.8-flash');
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  });
 });

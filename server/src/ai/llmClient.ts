@@ -9,6 +9,8 @@ export interface LlmCompletionResult {
 }
 
 export class LlmClient {
+  private resolvedGeminiModel: string | null = null;
+
   constructor(
     private config: AppConfig,
     private diagnostics?: DiagnosticsService,
@@ -25,6 +27,70 @@ export class LlmClient {
     if (this.config.groqApiKey) return 'groq';
     if (this.config.openrouterApiKey) return 'openrouter';
     return 'fallback';
+  }
+
+  private async discoverActiveGeminiModel(apiKey: string, failedModel: string): Promise<string | null> {
+    try {
+      const listUrl = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(listUrl, { signal: AbortSignal.timeout(3500) });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          models?: Array<{ name?: string; supportedGenerationMethods?: string[] }>;
+        };
+        const supported = (data.models ?? [])
+          .filter((m) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+          .map((m) => String(m.name ?? '').replace(/^models\//, ''))
+          .filter((name) => name && name !== failedModel);
+
+        const preferred =
+          supported.find((n) => n === 'gemini-flash-latest') ??
+          supported.find((n) => /flash/i.test(n) && !/lite|8b|thinking|exp/i.test(n)) ??
+          supported.find((n) => /flash/i.test(n)) ??
+          supported.find((n) => /gemini/i.test(n));
+
+        if (preferred) {
+          this.resolvedGeminiModel = preferred;
+          return preferred;
+        }
+      }
+    } catch {
+      // Fall through to static candidate list
+    }
+
+    const fallbacks = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'].filter(
+      (m) => m !== failedModel,
+    );
+    this.resolvedGeminiModel = fallbacks[0] ?? null;
+    return this.resolvedGeminiModel;
+  }
+
+  private async callGemini(
+    apiKey: string,
+    model: string,
+    params: {
+      systemPrompt: string;
+      userPrompt: string;
+      maxTokens: number;
+      temperature: number;
+      timeoutMs: number;
+    },
+  ): Promise<Response> {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      model,
+    )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(params.timeoutMs),
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: params.systemPrompt }] },
+        contents: [{ role: 'user', parts: [{ text: params.userPrompt }] }],
+        generationConfig: {
+          temperature: params.temperature,
+          maxOutputTokens: params.maxTokens,
+        },
+      }),
+    });
   }
 
   async probeConnection(): Promise<{ ok: boolean; provider: ActiveLlmProvider; detail: string; latencyMs: number }> {
@@ -48,7 +114,8 @@ export class LlmClient {
     });
     const latencyMs = Math.round(performance.now() - t0);
     if (res) {
-      return { ok: true, provider: res.provider, detail: `Connected cleanly (${res.text.slice(0, 40)})`, latencyMs };
+      const modelNote = res.provider === 'gemini' ? ` [${this.resolvedGeminiModel ?? this.config.geminiModel}]` : '';
+      return { ok: true, provider: res.provider, detail: `Connected cleanly${modelNote} (${res.text.slice(0, 40)})`, latencyMs };
     }
     return {
       ok: false,
@@ -74,24 +141,32 @@ export class LlmClient {
 
     try {
       if (provider === 'gemini' && this.config.geminiApiKey) {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-          this.config.geminiModel,
-        )}:generateContent?key=${encodeURIComponent(this.config.geminiApiKey)}`;
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          signal: AbortSignal.timeout(timeoutMs),
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: params.systemPrompt }] },
-            contents: [{ role: 'user', parts: [{ text: params.userPrompt }] }],
-            generationConfig: {
-              temperature,
-              maxOutputTokens: maxTokens,
-            },
-          }),
+        let modelToUse = this.resolvedGeminiModel ?? this.config.geminiModel;
+        let res = await this.callGemini(this.config.geminiApiKey, modelToUse, {
+          systemPrompt: params.systemPrompt,
+          userPrompt: params.userPrompt,
+          maxTokens,
+          temperature,
+          timeoutMs,
         });
+
+        // If configured Gemini model returns 404 (deprecated/retired alias), auto-discover an active Flash model once
+        if (res.status === 404) {
+          const discovered = await this.discoverActiveGeminiModel(this.config.geminiApiKey, modelToUse);
+          if (discovered) {
+            modelToUse = discovered;
+            res = await this.callGemini(this.config.geminiApiKey, modelToUse, {
+              systemPrompt: params.systemPrompt,
+              userPrompt: params.userPrompt,
+              maxTokens,
+              temperature,
+              timeoutMs,
+            });
+          }
+        }
+
         if (!res.ok) {
-          this.diagnostics?.recordAiStatus('gemini', false, `HTTP ${res.status} from Gemini API`);
+          this.diagnostics?.recordAiStatus('gemini', false, `HTTP ${res.status} (${modelToUse}) from Gemini API`);
           return null;
         }
         const json = (await res.json()) as {
@@ -99,10 +174,10 @@ export class LlmClient {
         };
         const text = json.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
         if (text) {
-          this.diagnostics?.recordAiStatus('gemini', true);
+          this.diagnostics?.recordAiStatus('gemini', true, `Connected (${modelToUse})`);
           return { text, provider: 'gemini' };
         }
-        this.diagnostics?.recordAiStatus('gemini', false, 'Empty response from Gemini API');
+        this.diagnostics?.recordAiStatus('gemini', false, `Empty response (${modelToUse}) from Gemini API`);
         return null;
       }
 
