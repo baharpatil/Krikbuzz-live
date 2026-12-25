@@ -247,16 +247,23 @@ export class DiagnosticsService {
       anyAutoSimRunning = matches.some((m) => m.simulatorRunning && m.status !== 'upcoming');
 
       const sqliteInProd = config.nodeEnv === 'production' && db.kind === 'sqlite';
+      const suspectedDbEnvTypo = Object.keys(process.env).find(
+        (k) => k !== 'DATABASE_URL' && k !== 'database_url' && /database/i.test(k),
+      );
       checks.push({
         id: 'database',
         name: `Persistence (${db.kind.toUpperCase()})`,
         status: sqliteInProd ? 'warn' : 'ok',
         summary: sqliteInProd
-          ? `Connected in ${dbMs.toFixed(1)}ms, but SQLite is single-node only in production.`
+          ? suspectedDbEnvTypo
+            ? `Using SQLite in production — found env key "${suspectedDbEnvTypo}" instead of exact "DATABASE_URL"!`
+            : `Connected in ${dbMs.toFixed(1)}ms, but SQLite is single-node only in production.`
           : `Connected (${db.kind}) · query ${dbMs.toFixed(1)}ms · ${matchesCount} matches tracked.`,
         fileToCheck: db.kind === 'postgres' ? 'server/src/db/postgres.ts' : 'server/src/db/sqlite.ts',
         suggestedFix: sqliteInProd
-          ? 'Set DATABASE_URL=postgresql://... in .env / host environment for multi-instance persistence.'
+          ? suspectedDbEnvTypo
+            ? `Rename "${suspectedDbEnvTypo}" to exact "DATABASE_URL" (all caps with underscore) in Render Environment.`
+            : 'Set DATABASE_URL=postgresql://... in .env / host environment for multi-instance persistence.'
           : null,
       });
     } catch (err) {

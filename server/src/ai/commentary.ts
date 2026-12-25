@@ -63,8 +63,8 @@ export class BallCommentaryService {
     });
 
     if (!result) {
-      // Pause background commentary enrichment briefly if external provider rate-limited/failed
-      this.backoffUntil = Date.now() + 60_000;
+      // Pause background commentary enrichment for 5 mins if external provider rate-limited/failed
+      this.backoffUntil = Date.now() + 300_000;
       return;
     }
     const cleaned = result.text.replace(/\s+/g, ' ').replace(/^["']|["']$/g, '').trim();

@@ -10,6 +10,7 @@ export interface LlmCompletionResult {
 
 export class LlmClient {
   private resolvedGeminiModel: string | null = null;
+  private triedGeminiModels = new Set<string>();
 
   constructor(
     private config: AppConfig,
@@ -30,6 +31,7 @@ export class LlmClient {
   }
 
   private async discoverActiveGeminiModel(apiKey: string, failedModel: string): Promise<string | null> {
+    this.triedGeminiModels.add(failedModel);
     try {
       const listUrl = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`;
       const res = await fetch(listUrl, { signal: AbortSignal.timeout(3500) });
@@ -40,11 +42,11 @@ export class LlmClient {
         const supported = (data.models ?? [])
           .filter((m) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
           .map((m) => String(m.name ?? '').replace(/^models\//, ''))
-          .filter((name) => name && name !== failedModel);
+          .filter((name) => name && !this.triedGeminiModels.has(name));
 
         const preferred =
-          supported.find((n) => n === 'gemini-flash-latest') ??
-          supported.find((n) => /flash/i.test(n) && !/lite|8b|thinking|exp/i.test(n)) ??
+          supported.find((n) => /flash-lite/i.test(n)) ??
+          supported.find((n) => /flash/i.test(n) && !/thinking|exp/i.test(n)) ??
           supported.find((n) => /flash/i.test(n)) ??
           supported.find((n) => /gemini/i.test(n));
 
@@ -57,11 +59,12 @@ export class LlmClient {
       // Fall through to static candidate list
     }
 
-    const fallbacks = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'].filter(
-      (m) => m !== failedModel,
+    const fallbacks = ['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-flash-latest'].filter(
+      (m) => !this.triedGeminiModels.has(m),
     );
-    this.resolvedGeminiModel = fallbacks[0] ?? null;
-    return this.resolvedGeminiModel;
+    const next = fallbacks[0] ?? null;
+    if (next) this.resolvedGeminiModel = next;
+    return next;
   }
 
   private async callGemini(
@@ -93,6 +96,17 @@ export class LlmClient {
     });
   }
 
+  private async extractErrorDetail(res: Response): Promise<string> {
+    try {
+      const txt = await res.text();
+      const parsed = JSON.parse(txt) as { error?: { message?: string } };
+      const msg = parsed?.error?.message ?? txt;
+      return msg.replace(/\s+/g, ' ').slice(0, 140);
+    } catch {
+      return '';
+    }
+  }
+
   async probeConnection(): Promise<{ ok: boolean; provider: ActiveLlmProvider; detail: string; latencyMs: number }> {
     const provider = this.getActiveProvider();
     if (provider === 'fallback') {
@@ -110,7 +124,7 @@ export class LlmClient {
       userPrompt: 'Ping',
       maxTokens: 10,
       temperature: 0,
-      timeoutMs: 5000,
+      timeoutMs: 6000,
     });
     const latencyMs = Math.round(performance.now() - t0);
     if (res) {
@@ -150,8 +164,8 @@ export class LlmClient {
           timeoutMs,
         });
 
-        // If configured Gemini model returns 404 (deprecated/retired alias), auto-discover an active Flash model once
-        if (res.status === 404) {
+        // If configured model returns 404 or 429 (e.g. retired alias or limit:0 preview tier), probe another active Flash model
+        if (res.status === 404 || res.status === 429) {
           const discovered = await this.discoverActiveGeminiModel(this.config.geminiApiKey, modelToUse);
           if (discovered) {
             modelToUse = discovered;
@@ -166,7 +180,12 @@ export class LlmClient {
         }
 
         if (!res.ok) {
-          this.diagnostics?.recordAiStatus('gemini', false, `HTTP ${res.status} (${modelToUse}) from Gemini API`);
+          const detail = await this.extractErrorDetail(res);
+          this.diagnostics?.recordAiStatus(
+            'gemini',
+            false,
+            `HTTP ${res.status} (${modelToUse})${detail ? `: ${detail}` : ''}`,
+          );
           return null;
         }
         const json = (await res.json()) as {
@@ -207,7 +226,8 @@ export class LlmClient {
         }),
       });
       if (!res.ok) {
-        this.diagnostics?.recordAiStatus(provider, false, `HTTP ${res.status} from ${provider}`);
+        const detail = await this.extractErrorDetail(res);
+        this.diagnostics?.recordAiStatus(provider, false, `HTTP ${res.status} from ${provider}${detail ? `: ${detail}` : ''}`);
         return null;
       }
       const json = (await res.json()) as {

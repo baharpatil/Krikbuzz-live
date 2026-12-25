@@ -2,7 +2,7 @@ name: Keep Render Live Awake
 
 on:
   schedule:
-    # Ping every 5 minutes to help prevent Render free tier from spinning down
+    # Runs periodically to help wake/ping Render free tier
     - cron: "*/5 * * * *"
   workflow_dispatch:
 
@@ -10,5 +10,23 @@ jobs:
   ping-health:
     runs-on: ubuntu-latest
     steps:
-      - name: Ping Krikbuzz Live /api/health
-        run: curl -fsS --max-time 30 https://krikbuzz-live-xa52.onrender.com/api/health
+      - name: Ping Krikbuzz Live /api/health (with cold-start retries)
+        run: |
+          node -e '
+          const url = "https://krikbuzz-live-xa52.onrender.com/api/health";
+          async function pingWithRetry() {
+            for (let attempt = 1; attempt <= 4; attempt++) {
+              try {
+                const res = await fetch(url, { signal: AbortSignal.timeout(45000) });
+                const body = await res.text();
+                console.log(`Attempt ${attempt}: HTTP ${res.status} ${body}`);
+                if (res.ok) return;
+              } catch (err) {
+                console.log(`Attempt ${attempt} error:`, err.message);
+              }
+              if (attempt < 4) await new Promise((r) => setTimeout(r, 10000));
+            }
+            process.exit(1);
+          }
+          pingWithRetry();
+          '
